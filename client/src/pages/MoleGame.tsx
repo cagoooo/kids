@@ -17,6 +17,10 @@ export default function MoleGame() {
     const { playClick, playCorrect, playWrong } = useSound();
     const timerRef = useRef<NodeJS.Timeout | null>(null);
     const moleTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const timeLeftRef = useRef(30); // 最新剩餘秒數（避免計時器閉包讀到舊值）
+    const holeTokensRef = useRef<number[]>(Array(9).fill(0)); // 每個洞目前地鼠的編號，0 表示沒有
+    const tokenCounterRef = useRef(0);
+    const hideTimersRef = useRef<NodeJS.Timeout[]>([]);
 
     useEffect(() => {
         return () => {
@@ -38,18 +42,30 @@ export default function MoleGame() {
         setGrid(Array(9).fill("hidden"));
         playClick();
 
+        // 重新開始前先清掉舊計時器
+        clearTimers();
+        timeLeftRef.current = 30;
+
         // Start timer
         timerRef.current = setInterval(() => {
-            setTimeLeft((prev) => prev - 1);
+            timeLeftRef.current = Math.max(0, timeLeftRef.current - 1);
+            setTimeLeft(timeLeftRef.current);
         }, 1000);
 
         // Start mole loop
         moleLoop();
     };
 
-    const stopGame = () => {
+    const clearTimers = () => {
         if (timerRef.current) clearInterval(timerRef.current);
         if (moleTimerRef.current) clearTimeout(moleTimerRef.current);
+        hideTimersRef.current.forEach(clearTimeout);
+        hideTimersRef.current = [];
+        holeTokensRef.current = Array(9).fill(0);
+    };
+
+    const stopGame = () => {
+        clearTimers();
         setIsPlaying(false);
     };
 
@@ -59,10 +75,10 @@ export default function MoleGame() {
     };
 
     const moleLoop = () => {
-        if (!isPlaying && timeLeft <= 0) return;
+        if (timeLeftRef.current <= 0) return;
 
         // Determine interval based on time left (speed up as time goes)
-        const speed = Math.max(500, 1000 - (30 - timeLeft) * 15);
+        const speed = Math.max(500, 1000 - (30 - timeLeftRef.current) * 15);
 
         moleTimerRef.current = setTimeout(() => {
             showMole();
@@ -71,42 +87,52 @@ export default function MoleGame() {
     };
 
     const showMole = () => {
+        // Hide existing moles first (optional, or allow multiple)
+        // Let's clear 50% chance to clean board slightly to prevent clutter
+        const clearBoard = Math.random() > 0.5;
+
+        // Pick a random spot
+        const idx = Math.floor(Math.random() * 9);
+
+        // Determine type
+        const rand = Math.random();
+        let type: MoleState = "mole";
+        if (rand > 0.8) type = "golden"; // 20% chance
+        if (rand < 0.1) type = "bomb";   // 10% chance
+
+        if (clearBoard) holeTokensRef.current = Array(9).fill(0);
+        const token = ++tokenCounterRef.current;
+        holeTokensRef.current[idx] = token;
+
         setGrid((prev) => {
             const newGrid = [...prev];
-            // Hide existing moles first (optional, or allow multiple)
-            // Let's clear 50% chance to clean board slightly to prevent clutter
-            if (Math.random() > 0.5) {
+            if (clearBoard) {
                 for (let i = 0; i < 9; i++) newGrid[i] = "hidden";
             }
-
-            // Pick a random spot
-            const idx = Math.floor(Math.random() * 9);
-
-            // Determine type
-            const rand = Math.random();
-            let type: MoleState = "mole";
-            if (rand > 0.8) type = "golden"; // 20% chance
-            if (rand < 0.1) type = "bomb";   // 10% chance
-
             newGrid[idx] = type;
             return newGrid;
         });
 
-        // Auto-hide after some time if not clicked
-        setTimeout(() => {
+        // Auto-hide after some time if not clicked（編號相同才縮回，避免誤收新冒出的地鼠）
+        const hideTimer = setTimeout(() => {
+            hideTimersRef.current = hideTimersRef.current.filter(t => t !== hideTimer);
+            if (holeTokensRef.current[idx] !== token) return;
+            holeTokensRef.current[idx] = 0;
             setGrid(prev => {
+                if (prev[idx] === "hidden") return prev;
                 const newGrid = [...prev];
-                // Only hide if it hasn't changed (tricky in react batching, but good enough for simple game)
-                // Actually, simplified: just let next loop overwrite or clear.
+                newGrid[idx] = "hidden";
                 return newGrid;
             });
         }, 1500);
+        hideTimersRef.current.push(hideTimer);
     };
 
     const whack = (index: number) => {
         if (!isPlaying || grid[index] === "hidden") return;
 
         const type = grid[index];
+        holeTokensRef.current[index] = 0;
         const newGrid = [...grid];
         newGrid[index] = "hidden";
         setGrid(newGrid);

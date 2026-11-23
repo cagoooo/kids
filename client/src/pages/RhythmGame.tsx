@@ -21,6 +21,7 @@ export default function RhythmGame() {
     const audioRef = useRef<AudioEngine | null>(null);
     const startTimeRef = useRef<number>(0);
     const reqRef = useRef<number>(0);
+    const songRef = useRef<Song>(SONGS[0]); // loop 內讀取目前歌曲（避免讀到舊的 state）
 
     useEffect(() => {
         audioRef.current = new AudioEngine();
@@ -35,6 +36,7 @@ export default function RhythmGame() {
         setScore(0);
         setCombo(0);
         setSelectedSong(song);
+        songRef.current = song;
 
         // Pre-calculate note times
         const beatDuration = 60 / song.bpm;
@@ -66,16 +68,22 @@ export default function RhythmGame() {
         // For simplicity in React, we assume we just trigger renders efficiently or use refs for positions.
         // Actually, simple React state for 60fps might be jittery, but for kids game is ok.
         setGameNotes(prev => {
-            return prev.map(n => {
+            // 只有真的有音符變成「錯過」才回傳新陣列，否則沿用舊陣列避免每幀重繪
+            let changed = false;
+            const next = prev.map(n => {
                 if (!n.hit && !n.missed && gameTime > n.time + 0.5) {
-                    setCombo(0);
+                    changed = true;
                     return { ...n, missed: true };
                 }
                 return n;
             });
+            if (!changed) return prev;
+            setCombo(0);
+            return next;
         });
 
-        if (gameTime < selectedSong.melody.length * (60 / selectedSong.bpm) * 2) { // Rough end check
+        const currentSong = songRef.current;
+        if (gameTime < currentSong.melody.length * (60 / currentSong.bpm) * 2) { // Rough end check
             reqRef.current = requestAnimationFrame(loop);
         } else {
             setIsPlaying(false);

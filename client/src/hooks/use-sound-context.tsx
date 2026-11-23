@@ -11,6 +11,33 @@ interface SoundContextType {
 
 const SoundContext = createContext<SoundContextType | undefined>(undefined);
 
+// 全站共用單一 AudioContext（瀏覽器對數量有上限，不可每次播放都新建）
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+        sharedAudioCtx = new AudioContextClass() as AudioContext;
+    }
+    const ctx = sharedAudioCtx as AudioContext;
+    if (ctx.state === "suspended") {
+        ctx.resume().catch(() => { });
+    }
+    return ctx;
+}
+
+// 手機震動回饋（裝置不支援時略過）
+function vibrate(pattern: number | number[]) {
+    try {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate(pattern);
+        }
+    } catch {
+        // 忽略震動錯誤
+    }
+}
+
 export function SoundProvider({ children }: { children: React.ReactNode }) {
     const [isMuted, setIsMuted] = useState(() => {
         const saved = localStorage.getItem("kidszone_muted");
@@ -24,12 +51,8 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     // Mobile Audio Unlock
     useEffect(() => {
         const unlockAudio = () => {
-            const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-            if (AudioContext) {
-                const ctx = new AudioContext();
-                if (ctx.state === 'suspended') {
-                    ctx.resume();
-                }
+            const ctx = getAudioContext();
+            if (ctx) {
                 // Create a silent buffer to wake up the audio engine
                 const buffer = ctx.createBuffer(1, 1, 22050);
                 const source = ctx.createBufferSource();
@@ -54,10 +77,9 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     const playTone = (type: "sine" | "sawtooth", freq: number, duration: number, endFreq?: number) => {
         if (isMuted) return;
         try {
-            const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-            if (!AudioContext) return;
+            const ctx = getAudioContext();
+            if (!ctx) return;
 
-            const ctx = new AudioContext();
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
 
@@ -91,9 +113,13 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     const playCorrect = () => {
         if (isMuted) return;
         playTone("sine", 523.25, 0.3, 659.25); // C5 -> E5 sequence simulated poorly here, but good enough for now
+        vibrate(40);
     };
 
-    const playWrong = () => playTone("sawtooth", 200, 0.3);
+    const playWrong = () => {
+        playTone("sawtooth", 200, 0.3);
+        if (!isMuted) vibrate([60, 40, 60]);
+    };
 
     return (
         <SoundContext.Provider value={{ isMuted, toggleMute, playClick, playHover, playCorrect, playWrong }}>

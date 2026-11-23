@@ -147,11 +147,23 @@ export default function DrawingGame() {
         const resizeCanvas = () => {
             const parent = canvas.parentElement;
             if (parent) {
-                // Save current content if needed, but for simplicity we might clear
-                // or we can use a temp canvas to restore.
-                // For now, let's just resize.
-                canvas.width = parent.clientWidth;
-                canvas.height = parent.clientHeight;
+                const newW = parent.clientWidth;
+                const newH = parent.clientHeight;
+                // 尺寸沒變就不要重設（設定 width/height 會清空畫布）
+                if (canvas.width === newW && canvas.height === newH) return;
+
+                // 先把目前內容存到暫存畫布，縮放後再貼回
+                let backup: HTMLCanvasElement | null = null;
+                if (canvas.width > 0 && canvas.height > 0) {
+                    backup = document.createElement("canvas");
+                    backup.width = canvas.width;
+                    backup.height = canvas.height;
+                    backup.getContext("2d")?.drawImage(canvas, 0, 0);
+                }
+
+                canvas.width = newW;
+                canvas.height = newH;
+                if (backup) ctx.drawImage(backup, 0, 0);
                 ctx.lineCap = "round";
                 ctx.lineJoin = "round";
             }
