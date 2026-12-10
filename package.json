@@ -96,5 +96,8 @@
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
   }
 }
