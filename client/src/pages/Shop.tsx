@@ -247,7 +247,6 @@ export default function Shop() {
                         <motion.div
                             initial={{ scale: 0 }}
                             animate={{ scale: 1 }}
-                            type="spring"
                             className="text-8xl mb-4"
                         >
                             {selectedItem?.icon}
@@ -270,7 +269,6 @@ export default function Shop() {
                         <motion.div
                             initial={{ scale: 0, rotate: 180 }}
                             animate={{ scale: 1, rotate: 0 }}
-                            type="spring"
                             className="text-8xl mb-4"
                         >
                             {newSticker?.emoji}

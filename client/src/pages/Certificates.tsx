@@ -118,7 +118,7 @@ export default function Certificates() {
     if (newUnlocked.length > 0) {
       const currentUnlocked = localStorage.getItem(ACHIEVEMENTS_STORAGE_KEY);
       const current = currentUnlocked ? JSON.parse(currentUnlocked) : [];
-      const merged = [...new Set([...current, ...newUnlocked])];
+      const merged = Array.from(new Set([...current, ...newUnlocked]));
       localStorage.setItem(ACHIEVEMENTS_STORAGE_KEY, JSON.stringify(merged));
       setUnlockedAchievements(merged);
     }

@@ -212,7 +212,6 @@ export default function RhythmGame() {
                                     key={note.id}
                                     delay={note.time}
                                     duration={2} // Falls for 2 seconds to reach target
-                                    onMiss={() => { }} // Handled in loop
                                 />
                             );
                         })}
