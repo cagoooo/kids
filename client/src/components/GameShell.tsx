@@ -4,6 +4,7 @@ import confetti from "canvas-confetti";
 import { ArrowLeft, Star, Gift } from "lucide-react";
 import { Link } from "wouter";
 import { useAddScore } from "@/hooks/use-scores";
+import { insertScoreSchema } from "@/lib/types";
 import { useUser } from "@/hooks/use-user-context";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -118,11 +119,11 @@ export function GameShell({
     if (!playerName.trim()) return;
     setIsSubmitting(true);
     try {
-      await addScore.mutateAsync({
+      await addScore.mutateAsync(insertScoreSchema.parse({
         playerName,
         gameType,
         score
-      });
+      }));
       setSavedScore(score);
       setScoreSaved(true);
       setShowSaveDialog(false);
